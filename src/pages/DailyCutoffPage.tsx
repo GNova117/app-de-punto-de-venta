@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { downloadBackup } from '../backup'
+import DayExpenses from '../components/DayExpenses'
 import { closeCashCutoff, getCashCutoffByDate, getDailyCutoff } from '../repo'
 import { formatDate, formatDateTime, formatMoney, todayInputValue } from '../utils/format'
 
@@ -36,7 +37,8 @@ export default function DailyCutoffPage() {
         <div>
           <h1 className="mb-1 text-2xl font-bold text-stone-800">Corte del día</h1>
           <p className="text-sm text-stone-500">
-            Resumen de pagos en efectivo y transferencia para cerrar caja.
+            Resumen de pagos en efectivo y transferencia, menos los gastos del día, para cerrar
+            caja.
           </p>
         </div>
         <div className="flex flex-wrap justify-end gap-2">
@@ -71,7 +73,7 @@ export default function DailyCutoffPage() {
         ) : (
           <button
             onClick={handleClose}
-            disabled={closing || !cutoff || cutoff.count === 0}
+            disabled={closing || !cutoff || (cutoff.count === 0 && cutoff.expensesCount === 0)}
             className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-40"
           >
             {closing ? 'Cerrando...' : '🔒 Cerrar corte'}
@@ -113,23 +115,43 @@ export default function DailyCutoffPage() {
           <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="rounded-xl border border-stone-200 bg-white p-4 text-center">
               <p className="text-xs text-stone-500">💵 Efectivo</p>
-              <p className="mt-1 text-2xl font-bold text-green-700">
-                {formatMoney(cutoff.totalCash)}
+              <p
+                className={`mt-1 text-2xl font-bold ${cutoff.netCash < 0 ? 'text-red-600' : 'text-green-700'}`}
+              >
+                {formatMoney(cutoff.netCash)}
               </p>
+              {cutoff.expensesCash > 0 && (
+                <p className="mt-1 text-xs text-stone-500">
+                  Ventas {formatMoney(cutoff.totalCash)} − gastos {formatMoney(cutoff.expensesCash)}
+                </p>
+              )}
             </div>
             <div className="rounded-xl border border-stone-200 bg-white p-4 text-center">
               <p className="text-xs text-stone-500">🏦 Transferencia</p>
-              <p className="mt-1 text-2xl font-bold text-brand-700">
-                {formatMoney(cutoff.totalTransfer)}
+              <p
+                className={`mt-1 text-2xl font-bold ${cutoff.netTransfer < 0 ? 'text-red-600' : 'text-brand-700'}`}
+              >
+                {formatMoney(cutoff.netTransfer)}
               </p>
+              {cutoff.expensesTransfer > 0 && (
+                <p className="mt-1 text-xs text-stone-500">
+                  Ventas {formatMoney(cutoff.totalTransfer)} − gastos{' '}
+                  {formatMoney(cutoff.expensesTransfer)}
+                </p>
+              )}
             </div>
             <div className="rounded-xl border border-brand-700 bg-brand-600 p-4 text-center">
               <p className="text-xs text-brand-100">Total del día</p>
-              <p className="mt-1 text-2xl font-bold text-white">{formatMoney(cutoff.total)}</p>
+              <p className="mt-1 text-2xl font-bold text-white">{formatMoney(cutoff.netTotal)}</p>
+              {cutoff.expensesTotal > 0 && (
+                <p className="mt-1 text-xs text-brand-100">
+                  Vendido {formatMoney(cutoff.total)} − gastos {formatMoney(cutoff.expensesTotal)}
+                </p>
+              )}
             </div>
           </div>
 
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-xl border border-stone-200 bg-white p-3 text-center">
               <p className="text-xs text-stone-500">Costo de lo vendido</p>
               <p className="mt-1 text-lg font-semibold text-stone-700">
@@ -142,10 +164,22 @@ export default function DailyCutoffPage() {
                 {formatMoney(cutoff.totalDiscount)}
               </p>
             </div>
+            <div className="rounded-xl border border-stone-200 bg-white p-3 text-center">
+              <p className="text-xs text-stone-500">Gastos del día</p>
+              <p
+                className={`mt-1 text-lg font-semibold ${cutoff.expensesTotal > 0 ? 'text-orange-700' : 'text-stone-700'}`}
+              >
+                {formatMoney(cutoff.expensesTotal)}
+              </p>
+            </div>
             <div className="rounded-xl border border-green-600 bg-green-50 p-3 text-center">
-              <p className="text-xs text-green-700">Ganancia del día</p>
-              <p className="mt-1 text-lg font-bold text-green-700">
-                {formatMoney(cutoff.totalProfit)}
+              <p className="text-xs text-green-700">
+                {cutoff.expensesTotal > 0 ? 'Ganancia (ya sin gastos)' : 'Ganancia del día'}
+              </p>
+              <p
+                className={`mt-1 text-lg font-bold ${cutoff.netProfit < 0 ? 'text-red-600' : 'text-green-700'}`}
+              >
+                {formatMoney(cutoff.netProfit)}
               </p>
             </div>
           </div>
@@ -156,6 +190,14 @@ export default function DailyCutoffPage() {
               <strong>-{formatMoney(cutoff.refundsTotal)}</strong>.
             </p>
           )}
+
+          <DayExpenses
+            key={date}
+            day={date}
+            expenses={cutoff.expenses}
+            total={cutoff.expensesTotal}
+            closed={!!closedCutoff}
+          />
 
           <p className="mb-3 text-sm text-stone-500">{cutoff.count} venta(s) registrada(s)</p>
 

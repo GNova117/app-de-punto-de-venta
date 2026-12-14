@@ -100,6 +100,25 @@ export interface Promotion {
   updatedAt: string
 }
 
+// ---------- Gastos ----------
+
+/** Con qué se pagó un gasto: efectivo tomado de la caja o transferencia. */
+export type ExpensePaymentMethod = 'efectivo' | 'transferencia'
+
+/**
+ * Gasto pagado con dinero del negocio (internet, papel de baño, comida...). Se resta del
+ * corte del día al que pertenece.
+ */
+export interface Expense {
+  id?: number
+  /** Día del corte al que pertenece, en formato YYYY-MM-DD. */
+  day: string
+  description: string
+  amount: number
+  paymentMethod: ExpensePaymentMethod
+  createdAt: string
+}
+
 // ---------- Corte de caja ----------
 
 export interface CashCutoff {
@@ -115,6 +134,13 @@ export interface CashCutoff {
   salesCount: number
   /** Fondo de caja vigente al momento de cerrar este corte (no se recalcula después). */
   cashFloat?: number
+  /**
+   * Gastos del día. Los totales de arriba son solo de ventas; el efectivo de ventas que queda
+   * es totalCash - expensesCash. Faltan en cortes cerrados antes de que existieran los gastos.
+   */
+  expensesCash?: number
+  expensesTransfer?: number
+  expensesTotal?: number
 }
 
 // ---------- Configuración ----------

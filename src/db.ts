@@ -1,6 +1,15 @@
 import Dexie, { type Table } from 'dexie'
 import { summarizeSales } from './cutoffSummary'
-import type { CashCutoff, Category, Product, Promotion, Sale, Setting, StockMovement } from './types'
+import type {
+  CashCutoff,
+  Category,
+  Expense,
+  Product,
+  Promotion,
+  Sale,
+  Setting,
+  StockMovement,
+} from './types'
 import { parseLocalDate } from './utils/format'
 
 class PosDatabase extends Dexie {
@@ -11,6 +20,7 @@ class PosDatabase extends Dexie {
   promotions!: Table<Promotion, number>
   cashCutoffs!: Table<CashCutoff, number>
   settings!: Table<Setting, string>
+  expenses!: Table<Expense, number>
 
   constructor() {
     super('pos-db')
@@ -55,6 +65,16 @@ class PosDatabase extends Dexie {
       promotions: '++id',
       cashCutoffs: '++id, &date',
       settings: '&key',
+    })
+    this.version(6).stores({
+      categories: '++id, name',
+      products: '++id, barcode, categoryId, name',
+      stockMovements: '++id, productId, type, date',
+      sales: '++id, date, paymentMethod, cancelledAt',
+      promotions: '++id',
+      cashCutoffs: '++id, &date',
+      settings: '&key',
+      expenses: '++id, day',
     })
   }
 }

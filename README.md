@@ -12,6 +12,8 @@ accesorios. Funciona en el navegador y guarda todos los datos localmente
   automáticamente con cada venta o movimiento.
 - **Corte del día**: resumen de ventas del día separado por efectivo y transferencia,
   con opción de imprimir.
+- **Gastos del día**: registra lo que se pague con dinero del local (internet, papel de
+  baño, comida...) y se resta solo del corte.
 - **Historial de ventas**: consulta las ventas de hoy o de cualquier fecha anterior, con
   el detalle de artículos de cada ticket.
 - **Alta de productos con código de barras**: escanea con la cámara del dispositivo o con
@@ -55,13 +57,32 @@ y transferencia, y aparece en la tabla "Cancelaciones del día". Así, un corte 
 cerraste nunca cambia. Por lo mismo, una vez cerrado el corte de hoy ya no se pueden
 cancelar ventas hasta el día siguiente. Las ventas canceladas no cuentan en Ganancias.
 
+## Gastos del día
+
+Si ese día se paga algo con dinero del negocio (el internet, papel de baño, unas papitas
+de $20 tomadas de la caja), regístralo en **Corte del día → + Agregar gasto**:
+
+1. Escribe en qué se gastó (o toca una sugerencia: Internet, Papel de baño, Comida...).
+2. Escribe el monto.
+3. Elige con qué se pagó: **Efectivo de la caja** o **Transferencia**.
+
+El gasto se resta solo del corte: del efectivo o de las transferencias, del total del día
+y de la ganancia del día. El fondo de caja no se toca: sigue apareciendo aparte. Cada tarjeta muestra la cuenta
+(por ejemplo "Ventas $500 − gastos $55.50") y los gastos aparecen en su propia tabla, también
+al imprimir.
+
+Se pueden agregar gastos mientras el corte de ese día esté abierto. Para borrar uno (🗑️) se
+pide la contraseña de administrador (no la pide si la sesión de administración está
+abierta). Una vez cerrado el corte, los gastos ya no cambian. Si se te olvidó uno de un día anterior que aún no cierras, cambia la
+fecha del corte a ese día y agrégalo ahí. Los gastos se incluyen en el respaldo.
+
 ## Administración y caja
 
 El menú tiene dos zonas:
 
 | Zona | Secciones | ¿Pide contraseña? |
 |---|---|---|
-| **Caja** | Vender, Historial de ventas, Corte del día | No |
+| **Caja** | Vender, Historial de ventas, Corte del día (y agregar gastos) | No (cancelar ventas y borrar gastos sí) |
 | **🔒 Administración** | Productos, Categorías, Entradas/Salidas, Respaldo, Contraseña | Sí |
 
 - La primera vez que alguien entra a **Administración** la app pide **crear** la

@@ -1,10 +1,12 @@
-import { summarizeSales } from './cutoffSummary'
+import { summarizeExpenses, summarizeSales } from './cutoffSummary'
 import { db, todayRange } from './db'
 import { todayInputValue } from './utils/format'
 import type {
   AppliedPromotion,
   CashCutoff,
   Category,
+  Expense,
+  ExpensePaymentMethod,
   MovementType,
   PaymentMethod,
   Product,
@@ -214,18 +216,29 @@ export async function listSalesByDate(dateStr?: string): Promise<Sale[]> {
 }
 
 export async function getDailyCutoff(dateStr?: string) {
-  const { start, end } = todayRange(dateStr)
-  const [sales, refunds, closedCutoff, liveCashFloat] = await Promise.all([
-    listSalesByDate(dateStr),
+  const day = dateStr ?? todayInputValue()
+  const { start, end } = todayRange(day)
+  const [sales, refunds, expenses, closedCutoff, liveCashFloat] = await Promise.all([
+    listSalesByDate(day),
     db.sales.where('cancelledAt').between(start, end, true, true).sortBy('cancelledAt'),
-    getCashCutoffByDate(dateStr ?? todayInputValue()),
+    listExpensesByDay(day),
+    getCashCutoffByDate(day),
     getCashFloat(),
   ])
+  const salesSummary = summarizeSales(sales, refunds)
+  const expensesSummary = summarizeExpenses(expenses)
   return {
-    date: dateStr ?? new Date().toISOString(),
+    date: day,
     sales,
     refunds,
-    ...summarizeSales(sales, refunds),
+    expenses,
+    ...salesSummary,
+    ...expensesSummary,
+    // Lo que queda de las ventas después de pagar los gastos del día con dinero del negocio.
+    netCash: salesSummary.totalCash - expensesSummary.expensesCash,
+    netTransfer: salesSummary.totalTransfer - expensesSummary.expensesTransfer,
+    netTotal: salesSummary.total - expensesSummary.expensesTotal,
+    netProfit: salesSummary.totalProfit - expensesSummary.expensesTotal,
     // Un día ya cerrado conserva el fondo que tenía al cerrarse, aunque luego lo cambies.
     cashFloat: closedCutoff ? (closedCutoff.cashFloat ?? 0) : liveCashFloat,
   }
@@ -293,8 +306,8 @@ export async function closeCashCutoff(
   }
 
   const summary = await getDailyCutoff(dateStr)
-  if (summary.count === 0) {
-    return { ok: false, error: 'No hay ventas registradas en esta fecha para cerrar el corte.' }
+  if (summary.count === 0 && summary.expensesCount === 0) {
+    return { ok: false, error: 'No hay ventas ni gastos registrados en esta fecha para cerrar el corte.' }
   }
 
   const record: Omit<CashCutoff, 'id'> = {
@@ -307,6 +320,9 @@ export async function closeCashCutoff(
     totalProfit: summary.totalProfit,
     salesCount: summary.count,
     cashFloat: summary.cashFloat,
+    expensesCash: summary.expensesCash,
+    expensesTransfer: summary.expensesTransfer,
+    expensesTotal: summary.expensesTotal,
   }
 
   let id = 0
@@ -330,6 +346,60 @@ export async function getCashFloat(): Promise<number> {
 
 export async function setCashFloat(amount: number): Promise<void> {
   await db.settings.put({ key: CASH_FLOAT_KEY, value: String(Math.max(0, amount)) })
+}
+
+// ---------- Gastos ----------
+
+export async function listExpensesByDay(day: string): Promise<Expense[]> {
+  return db.expenses.where('day').equals(day).sortBy('createdAt')
+}
+
+const CUTOFF_CLOSED_FOR_EXPENSES =
+  'El corte de este día ya está cerrado; ya no se pueden agregar ni borrar sus gastos.'
+
+export async function addExpense(input: {
+  day: string
+  description: string
+  amount: number
+  paymentMethod: ExpensePaymentMethod
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const description = input.description.trim()
+  if (!description) return { ok: false, error: 'Escribe en qué se gastó.' }
+  const amount = Math.round(input.amount * 100) / 100
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return { ok: false, error: 'El monto debe ser mayor a $0.' }
+  }
+
+  try {
+    // Un corte cerrado no debe cambiar: se revisa y se guarda en la misma transacción.
+    await db.transaction('rw', db.cashCutoffs, db.expenses, async () => {
+      if (await getCashCutoffByDate(input.day)) throw new Error(CUTOFF_CLOSED_FOR_EXPENSES)
+      await db.expenses.add({
+        day: input.day,
+        description,
+        amount,
+        paymentMethod: input.paymentMethod,
+        createdAt: new Date().toISOString(),
+      })
+    })
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'No se pudo guardar el gasto.' }
+  }
+  return { ok: true }
+}
+
+export async function deleteExpense(id: number): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    await db.transaction('rw', db.cashCutoffs, db.expenses, async () => {
+      const expense = await db.expenses.get(id)
+      if (!expense) return
+      if (await getCashCutoffByDate(expense.day)) throw new Error(CUTOFF_CLOSED_FOR_EXPENSES)
+      await db.expenses.delete(id)
+    })
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'No se pudo borrar el gasto.' }
+  }
+  return { ok: true }
 }
 
 // ---------- Promociones ----------
