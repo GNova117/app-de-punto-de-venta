@@ -71,8 +71,9 @@ y de la ganancia del día. El fondo de caja no se toca: sigue apareciendo aparte
 (por ejemplo "Ventas $500 − gastos $55.50") y los gastos aparecen en su propia tabla, también
 al imprimir.
 
-Se pueden agregar o borrar gastos (🗑️) mientras el corte de ese día esté abierto; una vez
-cerrado ya no cambian. Si se te olvidó uno de un día anterior que aún no cierras, cambia la
+Se pueden agregar gastos mientras el corte de ese día esté abierto. Para borrar uno (🗑️) se
+pide la contraseña de administrador (no la pide si la sesión de administración está
+abierta). Una vez cerrado el corte, los gastos ya no cambian. Si se te olvidó uno de un día anterior que aún no cierras, cambia la
 fecha del corte a ese día y agrégalo ahí. Los gastos se incluyen en el respaldo.
 
 ## Administración y caja
@@ -81,7 +82,7 @@ El menú tiene dos zonas:
 
 | Zona | Secciones | ¿Pide contraseña? |
 |---|---|---|
-| **Caja** | Vender, Historial de ventas, Corte del día (y sus gastos) | No |
+| **Caja** | Vender, Historial de ventas, Corte del día (y agregar gastos) | No (cancelar ventas y borrar gastos sí) |
 | **🔒 Administración** | Productos, Categorías, Entradas/Salidas, Respaldo, Contraseña | Sí |
 
 - La primera vez que alguien entra a **Administración** la app pide **crear** la

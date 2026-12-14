@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { addExpense, deleteExpense } from '../repo'
+import { addExpense } from '../repo'
 import type { Expense, ExpensePaymentMethod } from '../types'
 import { formatDateTime, formatMoney } from '../utils/format'
+import DeleteExpenseDialog from './DeleteExpenseDialog'
 
 const SUGGESTIONS = ['Internet', 'Papel de baño', 'Limpieza', 'Comida', 'Luz', 'Agua']
 
@@ -21,16 +22,8 @@ interface Props {
 
 export default function DayExpenses({ day, expenses, total, closed }: Props) {
   const [formOpen, setFormOpen] = useState(false)
-  const [error, setError] = useState('')
-
-  async function handleDelete(expense: Expense) {
-    if (!confirm(`¿Borrar el gasto "${expense.description}" de ${formatMoney(expense.amount)}?`)) {
-      return
-    }
-    setError('')
-    const result = await deleteExpense(expense.id!)
-    if (!result.ok) setError(result.error)
-  }
+  // Borrar pide la contraseña de administrador (si hay una y la sesión no está abierta).
+  const [deleting, setDeleting] = useState<Expense | null>(null)
 
   return (
     <section className="mb-6">
@@ -52,7 +45,7 @@ export default function DayExpenses({ day, expenses, total, closed }: Props) {
       </div>
 
       {formOpen && !closed && <ExpenseForm day={day} onDone={() => setFormOpen(false)} />}
-      {error && <p className="mb-3 text-sm text-red-600 print:hidden">{error}</p>}
+      {deleting && <DeleteExpenseDialog expense={deleting} onClose={() => setDeleting(null)} />}
 
       {expenses.length > 0 ? (
         <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
@@ -78,7 +71,7 @@ export default function DayExpenses({ day, expenses, total, closed }: Props) {
                   {!closed && (
                     <td className="px-2 py-2 text-right print:hidden">
                       <button
-                        onClick={() => handleDelete(e)}
+                        onClick={() => setDeleting(e)}
                         aria-label={`Borrar gasto ${e.description}`}
                         title="Borrar gasto"
                         className="rounded p-1 text-stone-400 hover:bg-red-50 hover:text-red-600"
