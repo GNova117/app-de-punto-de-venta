@@ -1,6 +1,15 @@
 import { useSyncExternalStore } from 'react'
 import { db, recomputeCutoffs } from './db'
-import type { CashCutoff, Category, Product, Promotion, Sale, Setting, StockMovement } from './types'
+import type {
+  CashCutoff,
+  Category,
+  Expense,
+  Product,
+  Promotion,
+  Sale,
+  Setting,
+  StockMovement,
+} from './types'
 
 const APP_ID = 'punto-de-venta'
 const LAST_BACKUP_KEY = 'pos:lastBackupAt'
@@ -14,6 +23,7 @@ export interface BackupData {
   promotions: Promotion[]
   cashCutoffs: CashCutoff[]
   settings: Setting[]
+  expenses: Expense[]
 }
 
 export interface BackupFile {
@@ -24,7 +34,7 @@ export interface BackupFile {
 }
 
 export async function createBackup(): Promise<BackupFile> {
-  const [categories, products, stockMovements, sales, promotions, cashCutoffs, settings] =
+  const [categories, products, stockMovements, sales, promotions, cashCutoffs, settings, expenses] =
     await Promise.all([
       db.categories.toArray(),
       db.products.toArray(),
@@ -33,12 +43,22 @@ export async function createBackup(): Promise<BackupFile> {
       db.promotions.toArray(),
       db.cashCutoffs.toArray(),
       db.settings.toArray(),
+      db.expenses.toArray(),
     ])
   return {
     app: APP_ID,
     schemaVersion: db.verno,
     exportedAt: new Date().toISOString(),
-    data: { categories, products, stockMovements, sales, promotions, cashCutoffs, settings },
+    data: {
+      categories,
+      products,
+      stockMovements,
+      sales,
+      promotions,
+      cashCutoffs,
+      settings,
+      expenses,
+    },
   }
 }
 
@@ -96,7 +116,7 @@ export function parseBackup(text: string): ParseResult {
   }
 
   const { data } = parsed
-  // promotions, cashCutoffs y settings son opcionales: un respaldo hecho antes de que
+  // promotions, cashCutoffs, settings y expenses son opcionales: un respaldo hecho antes de que
   // existieran esas funciones no las trae, y eso sigue siendo válido.
   const valid =
     everyHas(data.categories, ['id', 'name', 'color']) &&
@@ -105,7 +125,9 @@ export function parseBackup(text: string): ParseResult {
     everyHas(data.sales, ['id', 'date', 'items', 'total', 'cashAmount', 'transferAmount']) &&
     (data.promotions === undefined || everyHas(data.promotions, ['id', 'name', 'productIds'])) &&
     (data.cashCutoffs === undefined || everyHas(data.cashCutoffs, ['id', 'date', 'closedAt'])) &&
-    (data.settings === undefined || everyHas(data.settings, ['key', 'value']))
+    (data.settings === undefined || everyHas(data.settings, ['key', 'value'])) &&
+    (data.expenses === undefined ||
+      everyHas(data.expenses, ['id', 'day', 'description', 'amount', 'paymentMethod']))
   if (!valid) {
     return { ok: false, error: 'El archivo de respaldo está incompleto o dañado.' }
   }
@@ -114,10 +136,20 @@ export function parseBackup(text: string): ParseResult {
 }
 
 export async function restoreBackup(backup: BackupFile): Promise<void> {
-  const { categories, products, stockMovements, sales, promotions, cashCutoffs, settings } = backup.data
+  const { categories, products, stockMovements, sales, promotions, cashCutoffs, settings, expenses } =
+    backup.data
   await db.transaction(
     'rw',
-    [db.categories, db.products, db.stockMovements, db.sales, db.promotions, db.cashCutoffs, db.settings],
+    [
+      db.categories,
+      db.products,
+      db.stockMovements,
+      db.sales,
+      db.promotions,
+      db.cashCutoffs,
+      db.settings,
+      db.expenses,
+    ],
     async () => {
       await Promise.all([
         db.categories.clear(),
@@ -127,6 +159,7 @@ export async function restoreBackup(backup: BackupFile): Promise<void> {
         db.promotions.clear(),
         db.cashCutoffs.clear(),
         db.settings.clear(),
+        db.expenses.clear(),
       ])
       await db.categories.bulkPut(categories)
       await db.products.bulkPut(products)
@@ -137,6 +170,7 @@ export async function restoreBackup(backup: BackupFile): Promise<void> {
       await db.promotions.bulkPut(promotions ?? [])
       await db.cashCutoffs.bulkPut(cashCutoffs ?? [])
       await db.settings.bulkPut(settings ?? [])
+      await db.expenses.bulkPut(expenses ?? [])
       if (backup.schemaVersion < 3) await recomputeCutoffs(db.sales, db.cashCutoffs)
     },
   )

@@ -1,4 +1,4 @@
-import type { Sale } from './types'
+import type { Expense, Sale } from './types'
 
 function saleCost(sale: Sale): number {
   return sale.items.reduce((sum, it) => sum + (it.cost ?? 0) * it.quantity, 0)
@@ -26,5 +26,19 @@ export function summarizeSales(sales: Sale[], refunds: Sale[] = []) {
     count: sales.length,
     refundsCount: refunds.length,
     refundsTotal: sum(refunds, (s) => s.total),
+  }
+}
+
+/** Gastos de un día, separados por cómo se pagaron. */
+export function summarizeExpenses(expenses: Expense[]) {
+  const pick = (method: Expense['paymentMethod']) =>
+    expenses.filter((e) => e.paymentMethod === method).reduce((acc, e) => acc + e.amount, 0)
+  const expensesCash = pick('efectivo')
+  const expensesTransfer = pick('transferencia')
+  return {
+    expensesCash,
+    expensesTransfer,
+    expensesTotal: expensesCash + expensesTransfer,
+    expensesCount: expenses.length,
   }
 }
